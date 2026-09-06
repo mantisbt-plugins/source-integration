@@ -202,7 +202,7 @@ abstract class MantisSourcePlugin extends MantisSourceBase {
 	}
 
 	/**
-	 * Pass the precommit event to the interface without the event paremater.
+	 * Pass the precommit event to the interface without the event parameter.
 	 * @param mixed $p_event Unused
 	 * @return array|null
 	 */
