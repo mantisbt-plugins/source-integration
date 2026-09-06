@@ -5,6 +5,8 @@
 
 /** @noinspection SqlResolve */
 
+use Mantis\Exceptions\ClientException;
+
 require_once( 'MantisSourcePlugin.class.php' );
 
 /**
@@ -33,11 +35,12 @@ function SourceTypes() {
 	static $s_types = null;
 
 	if ( is_null( $s_types ) ) {
-		$s_types = array();
 
-		foreach( SourceVCS::all() as $t_type => $t_vcs ) {
-			$s_types[ $t_type ] = $t_vcs->show_type();
-		}
+		$s_types = array_map( function( $t_vcs ) {
+				return $t_vcs->show_type();
+			},
+			SourceVCS::all()
+		);
 
 		asort( $s_types );
 	}
@@ -48,8 +51,11 @@ function SourceTypes() {
 /**
  * Determine if the Product Matrix integration is enabled, and trigger
  * an error if integration is enabled but the plugin is not running.
- * @param boolean $p_trigger_error Trigger error
- * @return boolean Integration enabled
+ *
+ * @param bool $p_trigger_error Trigger error
+ *
+ * @return bool Integration enabled
+ * @throws ClientException
  */
 function Source_PVM( $p_trigger_error=true ) {
 	if ( config_get( 'plugin_Source_enable_product_matrix' ) ) {
@@ -124,11 +130,14 @@ function Source_Parse_Bugfixes( $p_string ) {
 
 /**
  * Sets the changeset's user id by looking up email address or name
- * Generic code for both Author and Committer, based on the given properties
+ * Generic code for both Author and Committer, based on the given properties.
+ *
  * @param object $p_changeset
  * @param string $p_user_type 'author' or 'committer'
+ *
+ * @throws ClientException
  */
-function Source_set_changeset_user( &$p_changeset, $p_user_type ) {
+function Source_set_changeset_user( $p_changeset, $p_user_type ) {
 	static $s_vcs_names;
 	static $s_names = array();
 	static $s_emails = array();
@@ -177,25 +186,26 @@ function Source_set_changeset_user( &$p_changeset, $p_user_type ) {
 	if( $t_name = $p_changeset->$t_name_prop ) {
 		if( isset( $s_names[ $t_name ] ) ) {
 			$p_changeset->$t_id_prop = $s_names[ $t_name ];
-			return;
 
 		} else if( false !== ( $t_user_id = user_get_id_by_realname( $t_name ) ) ) {
 			$s_names[ $t_name ] = $p_changeset->$t_id_prop = $t_user_id;
-			return;
 
 		} else if( false !== ( $t_user_id = user_get_id_by_name( $p_changeset->$t_name_prop ) ) ) {
 			$s_names[ $t_name ] = $p_changeset->$t_id_prop = $t_user_id;
-			return;
 		}
 	}
 }
 
 /**
  * Determine the user ID for both the author and committer.
+ *
  * First checks the email address for a matching user, then
  * checks the name for a matching username or realname.
+ *
  * @param object $p_changeset Changeset object
+ *
  * @return object updated Changeset object
+ * @throws ClientException
  */
 function Source_Parse_Users( $p_changeset ) {
 
@@ -209,10 +219,12 @@ function Source_Parse_Users( $p_changeset ) {
 }
 
 /**
- * Given a set of changeset objects, parse the bug links
- * and save the changes.
- * @param array $p_changesets Changeset objects
- * @param object $p_repo      Repository object
+ * Given a set of changeset objects, parse the bug links and save the changes.
+ *
+ * @param SourceChangeset[] $p_changesets Changeset objects
+ * @param SourceRepo|null   $p_repo       Repository object
+ *
+ * @throws ClientException
  */
 function Source_Process_Changesets( $p_changesets, $p_repo=null ) {
 	global $g_cache_current_user_id;
@@ -370,9 +382,7 @@ function Source_Process_Changesets( $p_changesets, $p_repo=null ) {
 				/** @noinspection PhpUndefinedClassInspection */
 				$t_matrix = new ProductMatrix( $t_bug_id );
 				if ( isset( $t_matrix->status[ $t_pvm_version_id ] ) ) {
-					/** @noinspection PhpUndefinedFieldInspection */
 					$t_matrix->status[ $t_pvm_version_id ] = $t_bugfix_status_pvm;
-					/** @noinspection PhpUndefinedMethodInspection */
 					$t_matrix->save();
 				}
 			}
@@ -447,8 +457,8 @@ class SourceVCS {
 		}
 
 		$t_raw_data = event_signal( 'EVENT_SOURCE_INTEGRATION' );
-		foreach ( $t_raw_data as $t_plugin => $t_callbacks ) {
-			foreach ( $t_callbacks as $t_callback => $t_object ) {
+		foreach ( $t_raw_data as $t_callbacks ) {
+			foreach ( $t_callbacks as $t_object ) {
 				if ( is_subclass_of( $t_object, 'MantisSourcePlugin' ) &&
 					is_string( $t_object->type ) && !is_blank( $t_object->type ) ) {
 						$t_type = strtolower($t_object->type);
@@ -479,11 +489,7 @@ class SourceVCS {
 	static public function type( $p_type ) {
 		$p_type = strtolower( $p_type );
 
-		if ( isset( self::$cache[ $p_type ] ) ) {
-			return self::$cache[ $p_type ];
-		} else {
-			return self::$cache['generic'];
-		}
+		return self::$cache[$p_type] ?? self::$cache['generic'];
 	}
 
 	/**
@@ -587,7 +593,11 @@ class SourceRepo {
 
 	/**
 	 * Create or update repository data.
-	 * Creates database row if $this->id is zero, updates an existing row otherwise.
+	 *
+	 * Creates database row if $this->id is zero, updates an existing row
+	 * otherwise.
+	 *
+	 * @throws ClientException
 	 */
 	function save() {
 		if ( is_blank( $this->type ) || is_blank( $this->name ) ) {
@@ -620,6 +630,8 @@ class SourceRepo {
 
 	/**
 	 * Load and cache the list of unique branches for the repo's changesets.
+	 *
+	 * @throws ClientException
 	 */
 	function load_branches() {
 		if ( count( $this->branches ) < 1 ) {
@@ -639,6 +651,8 @@ class SourceRepo {
 
 	/**
 	 * Load and cache the set of branch mappings for the repository.
+	 *
+	 * @throws ClientException
 	 */
 	function load_mappings() {
 		if ( count( $this->mappings ) < 1 ) {
@@ -650,8 +664,11 @@ class SourceRepo {
 
 	/**
 	 * Get a list of repository statistics.
+	 *
 	 * @param bool $p_all
+	 *
 	 * @return array Stats
+	 * @throws ClientException
 	 */
 	function stats( $p_all=true ) {
 		$t_stats = array();
@@ -687,8 +704,11 @@ class SourceRepo {
 
 	/**
 	 * Fetch a new Repo object given an ID.
+	 *
 	 * @param int $p_id Repository ID
+	 *
 	 * @return object Repo object
+	 * @throws ClientException
 	 */
 	static function load( $p_id ) {
 		$t_repo_table = plugin_table( 'repository', 'Source' );
@@ -711,8 +731,11 @@ class SourceRepo {
 
 	/**
 	 * Fetch a new Repo object given a name.
+	 *
 	 * @param string $p_name Repository name
+	 *
 	 * @return SourceRepo Repo object
+	 * @throws ClientException
 	 */
 	static function load_from_name( $p_name ) {
 		$p_name = trim($p_name);
@@ -736,7 +759,9 @@ class SourceRepo {
 
 	/**
 	 * Fetch an array of all Repo objects.
+	 *
 	 * @return array All repo objects.
+	 * @throws ClientException
 	 */
 	static function load_all() {
 		$t_repo_table = plugin_table( 'repository', 'Source' );
@@ -758,8 +783,11 @@ class SourceRepo {
 
 	/**
 	 * Fetch a repository object with the given name.
+	 *
 	 * @param string $p_repo_name
 	 * @return null|SourceRepo Repo object, or null if not found
+	 *
+	 * @throws ClientException
 	 */
 	static function load_by_name( $p_repo_name ) {
 		$t_repo_table = plugin_table( 'repository', 'Source' );
@@ -788,8 +816,11 @@ class SourceRepo {
 
 	/**
 	 * Fetch an array of repository objects that includes all given changesets.
+	 *
 	 * @param array|SourceChangeset $p_changesets Changeset objects
+	 *
 	 * @return array Repository objects
+	 * @throws ClientException
 	 */
 	static function load_by_changesets( $p_changesets ) {
 		if ( !is_array( $p_changesets ) ) {
@@ -832,7 +863,10 @@ class SourceRepo {
 
 	/**
 	 * Delete a repository with the given ID.
+	 *
 	 * @param int $p_id Repository ID
+	 *
+	 * @throws ClientException
 	 */
 	static function delete( $p_id ) {
 		SourceChangeset::delete_by_repo( $p_id );
@@ -845,8 +879,11 @@ class SourceRepo {
 
 	/**
 	 * Check to see if a repository exists with the given ID.
+	 *
 	 * @param int $p_id Repository ID
-	 * @return boolean True if repository exists
+	 *
+	 * @return bool True if repository exists
+	 * @throws ClientException
 	 */
 	static function exists( $p_id ) {
 		$t_repo_table = plugin_table( 'repository', 'Source' );
@@ -857,6 +894,13 @@ class SourceRepo {
 		return db_result( $t_result ) > 0;
 	}
 
+	/**
+	 * Ensures a repository exists with the given ID.
+	 *
+	 * @param int $p_id Repository ID
+	 *
+	 * @throws ClientException
+	 */
 	static function ensure_exists( $p_id ) {
 		if ( !SourceRepo::exists( $p_id ) ) {
 			error_parameters( $p_id );
@@ -913,7 +957,7 @@ class SourceChangeset {
 
 		try {
 			$t_timestamp = new DateTimeImmutable( $p_timestamp, new DateTimeZone( 'UTC' ) );
-		} catch( Exception $e ) {
+		} catch( Exception ) {
 			trigger_error( ERROR_INVALID_DATE_FORMAT, WARNING );
 			$t_timestamp = new DateTimeImmutable( "@0" );
 		}
@@ -941,7 +985,10 @@ class SourceChangeset {
 
 	/**
 	 * Create or update changeset data.
+	 *
 	 * Creates database row if $this->id is zero, updates an existing row otherwise.
+	 *
+	 * @throws ClientException
 	 */
 	function save() {
 		if ( 0 == $this->repo_id ) {
@@ -1004,7 +1051,10 @@ class SourceChangeset {
 
 	/**
 	 * Update changeset relations to affected bugs.
+	 *
 	 * @param int $p_user_id
+	 *
+	 * @throws ClientException
 	 */
 	function save_bugs( $p_user_id=null ) {
 		$t_bug_table = plugin_table( 'bug', 'Source' );
@@ -1069,6 +1119,8 @@ class SourceChangeset {
 
 	/**
 	 * Load/cache repo object.
+	 *
+	 * @throws ClientException
 	 */
 	function load_repo() {
 		if ( is_null( $this->repo ) ) {
@@ -1079,6 +1131,8 @@ class SourceChangeset {
 
 	/**
 	 * Load all file objects associated with this changeset.
+	 *
+	 * @throws ClientException
 	 */
 	function load_files() {
 		if ( count( $this->files ) < 1 ) {
@@ -1090,6 +1144,8 @@ class SourceChangeset {
 
 	/**
 	 * Load all bug numbers associated with this changeset.
+	 *
+	 * @throws ClientException
 	 */
 	function load_bugs() {
 		if ( count( $this->bugs ) < 1 ) {
@@ -1111,10 +1167,13 @@ class SourceChangeset {
 
 	/**
 	 * Check if a repository's changeset already exists in the database.
+	 *
 	 * @param int    $p_repo_id  Repo ID
 	 * @param string $p_revision Revision
 	 * @param string $p_branch   Branch
-	 * @return boolean True if changeset exists
+	 *
+	 * @return bool True if changeset exists
+	 * @throws ClientException
 	 */
 	static function exists( $p_repo_id, $p_revision, $p_branch=null ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1134,8 +1193,11 @@ class SourceChangeset {
 
 	/**
 	 * Fetch a new changeset object given an ID.
+	 *
 	 * @param int $p_id Changeset ID
+	 *
 	 * @return mixed Changeset object
+	 * @throws ClientException
 	 */
 	static function load( $p_id ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1155,9 +1217,12 @@ class SourceChangeset {
 
 	/**
 	 * Fetch a changeset object given a repository and revision.
+	 *
 	 * @param object $p_repo     Repo object
 	 * @param string $p_revision Revision
+	 *
 	 * @return mixed Changeset object
+	 * @throws ClientException
 	 */
 	static function load_by_revision( $p_repo, $p_revision ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1177,11 +1242,14 @@ class SourceChangeset {
 
 	/**
 	 * Fetch an array of changeset objects for a given repository ID.
-	 * @param int $p_repo_id Repository ID
+	 *
+	 * @param int  $p_repo_id Repository ID
 	 * @param bool $p_load_files
 	 * @param null $p_page
 	 * @param int  $p_limit
+	 *
 	 * @return array Changeset objects
+	 * @throws ClientException
 	 */
 	static function load_by_repo( $p_repo_id, $p_load_files=false, $p_page=null, $p_limit=25  ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1199,9 +1267,12 @@ class SourceChangeset {
 
 	/**
 	 * Fetch an array of changeset objects for a given bug ID.
-	 * @param int  $p_bug_id      Bug ID
+	 *
+	 * @param int  $p_bug_id Bug ID
 	 * @param bool $p_load_files
+	 *
 	 * @return array Changeset objects
+	 * @throws ClientException
 	 */
 	static function load_by_bug( $p_bug_id, $p_load_files=false ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1222,10 +1293,11 @@ class SourceChangeset {
 	 *
 	 * Assumes selecting * from changeset_table.
 	 *
-	 * @param ADORecordSet $p_result     Database result
+	 * @param ADORecordSet $p_result Database result
 	 * @param bool         $p_load_files
 	 *
 	 * @return array Changeset objects
+	 * @throws ClientException
 	 */
 	static function from_result( $p_result, $p_load_files=false ) {
 		$t_changesets = array();
@@ -1238,7 +1310,7 @@ class SourceChangeset {
 					$t_row['timestamp'],
 					new DateTimeZone( 'UTC' )
 				);
-			} catch( Exception $e ) {
+			} catch( Exception ) {
 				trigger_error( ERROR_INVALID_DATE_FORMAT, WARNING );
 				$t_timestamp = new DateTimeImmutable( "@0" );
 			}
@@ -1269,7 +1341,10 @@ class SourceChangeset {
 
 	/**
 	 * Delete all changesets for a given repository ID.
+	 *
 	 * @param int $p_repo_id Repository ID
+	 *
+	 * @throws ClientException
 	 */
 	static function delete_by_repo( $p_repo_id ) {
 		$t_changeset_table = plugin_table( 'changeset', 'Source' );
@@ -1346,11 +1421,16 @@ class SourceFile {
 	public function getFilename() {
 		if ($this->action == SourceFile::RENAMED) {
 			$t_split = explode(SourceFile::RENAMED_SEPARATOR, $this->filename);
-			return isset( $t_split[1] ) ? $t_split[1] : $t_split[0];
+			return $t_split[1] ?? $t_split[0];
 		}
 		return $this->filename;
 	}
 
+	/**
+	 * Save the file to the database.
+	 *
+	 * @throws ClientException
+	 */
 	function save() {
 		if ( 0 == $this->change_id ) {
 			error_parameters( $this->id );
@@ -1372,6 +1452,11 @@ class SourceFile {
 		}
 	}
 
+	/**
+	 * Load the file from database.
+	 *
+	 * @throws ClientException
+	 */
 	static function load( $p_id ) {
 		$t_file_table = plugin_table( 'file', 'Source' );
 
@@ -1390,6 +1475,14 @@ class SourceFile {
 		return $t_file;
 	}
 
+	/**
+	 * Load files from given ChangeSet.
+	 *
+	 * @param int $p_change_id Changeset id
+	 *
+	 * @return array
+	 * @throws ClientException
+	 */
 	static function load_by_changeset( $p_change_id ) {
 		$t_file_table = plugin_table( 'file', 'Source' );
 
@@ -1407,6 +1500,14 @@ class SourceFile {
 		return $t_files;
 	}
 
+	/**
+	 * Delete the give ChangeSet's files.
+	 *
+	 * @param int $p_change_id Changeset id
+	 *
+	 * @return void
+	 * @throws ClientException
+	 */
 	static function delete_by_changeset( $p_change_id ) {
 		$t_file_table = plugin_table( 'file', 'Source' );
 
@@ -1416,7 +1517,10 @@ class SourceFile {
 
 	/**
 	 * Delete all file objects from the database for a given repository.
+	 *
 	 * @param int $p_repo_id Repository ID
+	 *
+	 * @throws ClientException
 	 */
 	static function delete_by_repo( $p_repo_id ) {
 		$t_file_table = plugin_table( 'file', 'Source' );
@@ -1460,6 +1564,8 @@ class SourceMapping {
 
 	/**
 	 * Save the given mapping object to the database.
+	 *
+	 * @throws ClientException
 	 */
 	function save() {
 		$t_branch_table = plugin_table( 'branch' );
@@ -1479,6 +1585,8 @@ class SourceMapping {
 
 	/**
 	 * Delete a branch mapping.
+	 *
+	 * @throws ClientException
 	 */
 	function delete() {
 		$t_branch_table = plugin_table( 'branch' );
@@ -1493,8 +1601,11 @@ class SourceMapping {
 
 	/**
 	 * Load a group of mapping objects for a given repository.
-	 * @param int $p_repo_id Repository object
-	 * @return array Mapping objects
+	 *
+	 * @param int $p_repo_id Repository id
+	 *
+	 * @return SourceMapping[] Mapping objects
+	 * @throws ClientException
 	 */
 	static function load_by_repo( $p_repo_id ) {
 		$t_branch_table = plugin_table( 'branch' );
@@ -1517,8 +1628,11 @@ class SourceMapping {
 	/**
 	 * Given a bug ID, apply the appropriate branch mapping algorithm
 	 * to find and return the appropriate version ID.
+	 *
 	 * @param int $p_bug_id Bug ID
+	 *
 	 * @return int Version ID
+	 * @throws ClientException
 	 */
 	function apply( $p_bug_id ) {
 		static $s_versions = array();
@@ -1628,8 +1742,11 @@ class SourceUser {
 	/**
 	 * Load a user object from the database for a given user ID, or generate
 	 * a new object if the database entry does not exist.
+	 *
 	 * @param int $p_user_id User ID
-	 * @return object User object
+	 *
+	 * @return SourceUser User object
+	 * @throws ClientException
 	 */
 	static function load( $p_user_id ) {
 		$t_user_table = plugin_table( 'user', 'Source' );
@@ -1651,9 +1768,10 @@ class SourceUser {
 	}
 
 	/**
-	 * Load all user objects from the database and create an array indexed by
-	 * username, pointing to user IDs.
-	 * @return array Username mappings
+	 * Load all user objects from the database.
+	 *
+	 * @return array Username mappings (username => user_id).
+	 * @throws ClientException
 	 */
 	static function load_mappings() {
 		$t_user_table = plugin_table( 'user', 'Source' );
@@ -1670,8 +1788,12 @@ class SourceUser {
 	}
 
 	/**
-	 * Persist a user object to the database.  If the user object contains a blank
-	 * username, then delete any existing data from the database to minimize storage.
+	 * Persist a user object to the database.
+	 *
+	 * If the user object contains a blank username, then delete any existing
+	 * data from the database to minimize storage.
+	 *
+	 * @throws ClientException
 	 */
 	function save() {
 		$t_user_table = plugin_table( 'user', 'Source' );
