@@ -51,6 +51,9 @@ class SourceGithubPlugin extends MantisSourceGitBasePlugin {
 	 */
 	public function resources( $p_event ) {
 		# Only include the javascript when it's actually needed
+		if( php_sapi_name() == 'cli' ) {
+			return '';
+		}
 		$t_url_query = parse_url( $_SERVER['REQUEST_URI'] , PHP_URL_QUERY );
 		parse_str( $t_url_query ?? '', $t_query );
 		if( array_key_exists( 'page', $t_query ) ) {
