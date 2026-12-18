@@ -10,7 +10,18 @@ specification.
 
 # Releases for MantisBT 2.x
 
-## 2.9.3 - 2026-05-14
+## [2.9.4] - 2026-12-18
+
+### Fixed
+
+- Username association not removed when deleting user account
+  [#439](https://github.com/mantisbt-plugins/source-integration/issues/439)
+- SQL error when saving a Source username already associated with another user
+  [#440](https://github.com/mantisbt-plugins/source-integration/issues/440)
+- github: do not load JavaScript resources when running from CLI
+
+
+## [2.9.3] - 2026-05-14
 
 ### Fixed
 
@@ -20,7 +31,7 @@ specification.
   [#434](https://github.com/mantisbt-plugins/source-integration/issues/434)
 
 
-## 2.9.2 - 2026-05-10
+## [2.9.2] - 2026-05-10
 
 ### Changed
 
@@ -36,7 +47,7 @@ specification.
   [#432](https://github.com/mantisbt-plugins/source-integration/issues/432)
 
 
-## 2.9.1 - 2025-01-26
+## [2.9.1] - 2025-01-26
 
 ### Fixed
 
@@ -44,7 +55,7 @@ specification.
   [#419](https://github.com/mantisbt-plugins/source-integration/issues/419)
 
 
-## 2.9.0 - 2025-01-17
+## [2.9.0] - 2025-01-17
 
 ### Changed
 
@@ -741,8 +752,11 @@ Support for the 0.x branch ended on 2017-06-30.
 ## [0.9] - 2008-04-11
 
 
-[Unreleased]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.1...HEAD
+[Unreleased]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.4...HEAD
 
+[2.9.4]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.3...v2.9.4
+[2.9.3]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.2...v2.9.3
+[2.9.2]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.1...v2.9.2
 [2.9.1]: https://github.com/mantisbt-plugins/source-integration/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/mantisbt-plugins/source-integration/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/mantisbt-plugins/source-integration/compare/v2.7.0...v2.8.0
