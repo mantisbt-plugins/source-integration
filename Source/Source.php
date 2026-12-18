@@ -211,6 +211,8 @@ class SourcePlugin extends MantisSourceBase {
 	}
 
 	function schema() {
+		require_once( 'install_functions.php' );
+
 		return array(
 			array( 'CreateTableSQL', array( plugin_table( 'repository' ), "
 				id			I		NOTNULL UNSIGNED AUTOINCREMENT PRIMARY,
@@ -287,6 +289,8 @@ class SourcePlugin extends MantisSourceBase {
 			array( 'AddColumnSQL', array( plugin_table( 'branch' ), "
 				pvm_version_id	I		NOTNULL UNSIGNED DEFAULT '0'
 				" ) ),
+			# 2026-12-18 - Delete orphan records from source user table
+			array( 'UpdateFunction', 'delete_orphan_source_user'),
 		);
 	}
 
