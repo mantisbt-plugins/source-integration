@@ -26,6 +26,7 @@ class SourcePlugin extends MantisSourceBase {
 	const ERROR_PRODUCTMATRIX_NOT_LOADED = 'productmatrix_not_loaded';
 	const ERROR_REPO_MISSING = 'repo_missing';
 	const ERROR_REPO_MISSING_CHANGESET = 'repo_missing_changeset';
+	const ERROR_DUPLICATE_USERNAME = 'duplicate_username';
 
 	/**
 	 * Changeset link matching pattern.
@@ -135,6 +136,7 @@ class SourcePlugin extends MantisSourceBase {
 			self::ERROR_PRODUCTMATRIX_NOT_LOADED,
 			self::ERROR_REPO_MISSING,
 			self::ERROR_REPO_MISSING_CHANGESET,
+			self::ERROR_DUPLICATE_USERNAME,
 		);
 
 		foreach( $t_errors_list as $t_error ) {

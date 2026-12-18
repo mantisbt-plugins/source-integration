@@ -162,3 +162,4 @@ $s_plugin_Source_error_invalid_branch = 'Invalid characters in Branch name "%1$s
 $s_plugin_Source_error_productmatrix_not_loaded = 'Product Matrix integration is enabled, but the plugin is not loaded.';
 $s_plugin_Source_error_repo_missing = 'Repository "%1$s" not found.';
 $s_plugin_Source_error_repo_missing_changeset = 'No repositories found for Changeset "%1$s".';
+$s_plugin_Source_error_duplicate_username = 'Source Control Username "%1$s" is already assigned to another user.';

@@ -1825,6 +1825,17 @@ class SourceUser {
 		return $t_usernames;
 	}
 
+	function exists(): bool {
+		$t_query = new DbQuery();
+		$t_query->sql(
+			"SELECT user_id FROM " . $this::$user_table
+			. " WHERE username=" . $t_query->param( $this->username )
+			. " AND user_id<>" . $t_query->param( $this->user_id )
+		);
+		$t_result = $t_query->execute();
+		return db_num_rows( $t_result ) != 0;
+	}
+
 	/**
 	 * Persist a user object to the database.
 	 *
@@ -1835,12 +1846,16 @@ class SourceUser {
 	 */
 	function save(): void {
 		# handle new objects
-		if ( $this->new ) {
-			if ( is_blank( $this->username ) ) { # do nothing
-				return;
-
-			} else { # insert new entry
-				/** @noinspection PhpUnnecessaryCurlyVarSyntaxInspection */
+		if( $this->new ) {
+			if( !is_blank( $this->username ) ) {
+				if( $this->exists() ) {
+					plugin_error( SourcePlugin::ERROR_DUPLICATE_USERNAME,
+						E_USER_ERROR,
+						'Source',
+						[$this->username]
+					);
+				}
+				# insert PhpUnnecessaryCurlyVarSyntaxInspection entry
 				$t_query = "INSERT INTO {$this::$user_table} ( user_id, username ) VALUES (" .
 					db_param() . ', ' . db_param() . ')';
 				db_query( $t_query, array( $this->user_id, $this->username ) );
