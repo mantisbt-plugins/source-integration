@@ -1729,6 +1729,11 @@ class SourceMapping {
  * Object for handling VCS username associations.
  */
 class SourceUser {
+	/**
+	 * @var string Name of the Plugin's user table
+	 */
+	private static string $user_table;
+
 	var $new = true;
 
 	var $user_id;
@@ -1737,6 +1742,21 @@ class SourceUser {
 	function __construct( $p_user_id, $p_username='' ) {
 		$this->user_id = $p_user_id;
 		$this->username = $p_username;
+
+		$this->getUserTable();
+	}
+
+	/**
+	 * Return the user table's name.
+	 *
+	 * @return string
+	 * @throws ClientException
+	 */
+	private static function getUserTable(): string {
+		if( !isset( self::$user_table ) ) {
+			self::$user_table = plugin_table( 'user', 'Source' );
+		}
+		return self::$user_table;
 	}
 
 	/**
@@ -1749,7 +1769,7 @@ class SourceUser {
 	 * @throws ClientException
 	 */
 	static function load( $p_user_id ) {
-		$t_user_table = plugin_table( 'user', 'Source' );
+		$t_user_table = self::getUserTable();
 
 		$t_query = "SELECT * FROM $t_user_table WHERE user_id=" . db_param();
 		$t_result = db_query( $t_query, array( $p_user_id ) );
@@ -1774,7 +1794,7 @@ class SourceUser {
 	 * @throws ClientException
 	 */
 	static function load_mappings() {
-		$t_user_table = plugin_table( 'user', 'Source' );
+		$t_user_table = self::getUserTable();
 
 		$t_query = "SELECT * FROM $t_user_table";
 		$t_result = db_query( $t_query );
@@ -1796,15 +1816,13 @@ class SourceUser {
 	 * @throws ClientException
 	 */
 	function save() {
-		$t_user_table = plugin_table( 'user', 'Source' );
-
 		# handle new objects
 		if ( $this->new ) {
 			if ( is_blank( $this->username ) ) { # do nothing
 				return;
 
 			} else { # insert new entry
-				$t_query = "INSERT INTO $t_user_table ( user_id, username ) VALUES (" .
+				$t_query = "INSERT INTO {$this::$user_table} ( user_id, username ) VALUES (" .
 					db_param() . ', ' . db_param() . ')';
 				db_query( $t_query, array( $this->user_id, $this->username ) );
 
@@ -1814,11 +1832,11 @@ class SourceUser {
 		# handle loaded objects
 		} else {
 			if ( is_blank( $this->username ) ) { # delete existing entry
-				$t_query = "DELETE FROM $t_user_table WHERE user_id=" . db_param();
+				$t_query = "DELETE FROM {$this::$user_table} WHERE user_id=" . db_param();
 				db_query( $t_query, array( $this->user_id ) );
 
 			} else { # update existing entry
-				$t_query = "UPDATE $t_user_table SET username=" . db_param() .
+				$t_query = "UPDATE {$this::$user_table} SET username=" . db_param() .
 					' WHERE user_id=' . db_param();
 				db_query( $t_query, array( $this->username, $this->user_id ) );
 			}
