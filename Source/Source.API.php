@@ -1734,12 +1734,30 @@ class SourceUser {
 	 */
 	private static string $user_table;
 
-	var $new = true;
+	/**
+	 * @var int User id.
+	 */
+	private int $user_id;
 
-	var $user_id;
-	var $username;
+	/**
+	 * @var string Username associated with the user account.
+	 */
+	private string $username;
 
-	function __construct( $p_user_id, $p_username='' ) {
+	/**
+	 * @var bool True if the object has not yet been saved, false otherwise.
+	 */
+	private bool $new = true;
+
+	/**
+	 * Initialize a SourceUser object.
+	 *
+	 * @param int    $p_user_id  User id.
+	 * @param string $p_username Optional username.
+	 *
+	 * @throws ClientException
+	 */
+	function __construct( int $p_user_id, string $p_username = '' ) {
 		$this->user_id = $p_user_id;
 		$this->username = $p_username;
 
@@ -1768,7 +1786,7 @@ class SourceUser {
 	 * @return SourceUser User object
 	 * @throws ClientException
 	 */
-	static function load( $p_user_id ) {
+	static function load( int $p_user_id ): SourceUser {
 		$t_user_table = self::getUserTable();
 
 		$t_query = "SELECT * FROM $t_user_table WHERE user_id=" . db_param();
@@ -1793,7 +1811,7 @@ class SourceUser {
 	 * @return array Username mappings (username => user_id).
 	 * @throws ClientException
 	 */
-	static function load_mappings() {
+	static function load_mappings(): array {
 		$t_user_table = self::getUserTable();
 
 		$t_query = "SELECT * FROM $t_user_table";
@@ -1815,13 +1833,14 @@ class SourceUser {
 	 *
 	 * @throws ClientException
 	 */
-	function save() {
+	function save(): void {
 		# handle new objects
 		if ( $this->new ) {
 			if ( is_blank( $this->username ) ) { # do nothing
 				return;
 
 			} else { # insert new entry
+				/** @noinspection PhpUnnecessaryCurlyVarSyntaxInspection */
 				$t_query = "INSERT INTO {$this::$user_table} ( user_id, username ) VALUES (" .
 					db_param() . ', ' . db_param() . ')';
 				db_query( $t_query, array( $this->user_id, $this->username ) );
@@ -1834,6 +1853,7 @@ class SourceUser {
 			if ( is_blank( $this->username ) ) {
 				$this->delete();
 			} else { # update existing entry
+				/** @noinspection PhpUnnecessaryCurlyVarSyntaxInspection */
 				$t_query = "UPDATE {$this::$user_table} SET username=" . db_param() .
 					' WHERE user_id=' . db_param();
 				db_query( $t_query, array( $this->username, $this->user_id ) );
@@ -1849,6 +1869,7 @@ class SourceUser {
 	function delete(): void
 	{
 		$t_query = new DbQuery();
+		/** @noinspection PhpUnnecessaryCurlyVarSyntaxInspection */
 		$t_query->sql(
 			"DELETE FROM {$this::$user_table} WHERE user_id="
 			. $t_query->param( $this->user_id )
