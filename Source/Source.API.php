@@ -1831,15 +1831,28 @@ class SourceUser {
 
 		# handle loaded objects
 		} else {
-			if ( is_blank( $this->username ) ) { # delete existing entry
-				$t_query = "DELETE FROM {$this::$user_table} WHERE user_id=" . db_param();
-				db_query( $t_query, array( $this->user_id ) );
-
+			if ( is_blank( $this->username ) ) {
+				$this->delete();
 			} else { # update existing entry
 				$t_query = "UPDATE {$this::$user_table} SET username=" . db_param() .
 					' WHERE user_id=' . db_param();
 				db_query( $t_query, array( $this->username, $this->user_id ) );
 			}
 		}
+	}
+
+	/**
+	 * Delete vcs username association from database.
+	 *
+	 * @return void
+	 */
+	function delete(): void
+	{
+		$t_query = new DbQuery();
+		$t_query->sql(
+			"DELETE FROM {$this::$user_table} WHERE user_id="
+			. $t_query->param( $this->user_id )
+		);
+		$t_query->execute();
 	}
 }

@@ -32,6 +32,7 @@ final class SourceIntegrationPlugin extends MantisSourceBase {
 
 			'EVENT_ACCOUNT_PREF_UPDATE_FORM' => 'account_update_form',
 			'EVENT_ACCOUNT_PREF_UPDATE' => 'account_update',
+			'EVENT_MANAGE_USER_DELETE' => 'account_delete',
 		);
 	}
 
@@ -159,4 +160,18 @@ final class SourceIntegrationPlugin extends MantisSourceBase {
 			}
 		}
 	}
+
+	/**
+	 * Delete username association when user account is deleted.
+	 *
+	 * @param $p_event
+	 * @param int $p_user_id
+	 *
+	 * @return void
+	 */
+	function account_delete( $p_event, $p_user_id ) {
+		$t_user = SourceUser::load( $p_user_id );
+		$t_user->delete();
+	}
+
 }
