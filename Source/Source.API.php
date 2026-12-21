@@ -387,7 +387,7 @@ function Source_Process_Changesets( $p_changesets, $p_repo=null ) {
 				}
 			}
 
-		} elseif( $t_handler && $t_handler_id !== null ) {
+		} elseif( $t_handler_id !== null ) {
 			# We only resolve the issue if an authorized handler has been
 			# identified; otherwise, it will remain open.
 
@@ -413,7 +413,7 @@ function Source_Process_Changesets( $p_changesets, $p_repo=null ) {
 				$t_update = true;
 			}
 
-			if( $t_bug->handler_id != $t_handler_id ) {
+			if( $t_handler && $t_bug->handler_id != $t_handler_id ) {
 				$t_bug->handler_id = $t_handler_id;
 				$t_update = true;
 			}
